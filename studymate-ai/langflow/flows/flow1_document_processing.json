@@ -1,0 +1,113 @@
+{
+  "name": "STUDYMATE-Flow1-Document-Processing",
+  "description": "FLOW 1: Upload → Text Extraction → Chunking → IBM Embeddings → ChromaDB",
+  "data": {
+    "nodes": [
+      {
+        "id": "file_input",
+        "type": "FileInputComponent",
+        "data": {
+          "type": "FileInput",
+          "node": {
+            "template": {
+              "file_path": {"type": "file", "required": true, "display_name": "Upload Document"}
+            },
+            "display_name": "Document Upload",
+            "description": "Upload PDF, DOCX, PPTX, TXT, or image files"
+          }
+        },
+        "position": {"x": 100, "y": 200}
+      },
+      {
+        "id": "text_extractor",
+        "type": "CustomComponent",
+        "data": {
+          "type": "CustomComponent",
+          "node": {
+            "template": {
+              "code": {"type": "code", "value": "# Document text extraction\\n# Supports PDF, DOCX, PPTX, TXT, images (OCR)\\nfrom langchain_community.document_loaders import UnstructuredFileLoader\\ndef extract(file_path):\\n    loader = UnstructuredFileLoader(file_path)\\n    return loader.load()"}
+            },
+            "display_name": "Text Extractor",
+            "description": "Extract text using PyPDF2, python-docx, python-pptx, pytesseract"
+          }
+        },
+        "position": {"x": 350, "y": 200}
+      },
+      {
+        "id": "text_splitter",
+        "type": "RecursiveCharacterTextSplitterComponent",
+        "data": {
+          "type": "RecursiveCharacterTextSplitter",
+          "node": {
+            "template": {
+              "chunk_size": {"type": "int", "value": 1000},
+              "chunk_overlap": {"type": "int", "value": 200},
+              "separator": {"type": "str", "value": "\\n\\n"}
+            },
+            "display_name": "Text Chunker",
+            "description": "Split extracted text into overlapping chunks for embedding"
+          }
+        },
+        "position": {"x": 600, "y": 200}
+      },
+      {
+        "id": "ibm_embeddings",
+        "type": "WatsonxEmbeddingsComponent",
+        "data": {
+          "type": "WatsonxEmbeddings",
+          "node": {
+            "template": {
+              "model_id": {"type": "str", "value": "ibm/slate-125m-english-rtrvr", "display_name": "IBM Embedding Model"},
+              "url": {"type": "str", "value": "https://us-south.ml.cloud.ibm.com"},
+              "apikey": {"type": "str", "password": true, "display_name": "IBM Cloud API Key"},
+              "project_id": {"type": "str", "display_name": "watsonx Project ID"}
+            },
+            "display_name": "IBM watsonx Embeddings",
+            "description": "Generate semantic embeddings using IBM Slate model"
+          }
+        },
+        "position": {"x": 850, "y": 200}
+      },
+      {
+        "id": "chromadb_store",
+        "type": "ChromaComponent",
+        "data": {
+          "type": "Chroma",
+          "node": {
+            "template": {
+              "collection_name": {"type": "str", "value": "study_documents"},
+              "persist_directory": {"type": "str", "value": "./chroma_db"}
+            },
+            "display_name": "ChromaDB Vector Store",
+            "description": "Persist embeddings for semantic retrieval"
+          }
+        },
+        "position": {"x": 1100, "y": 200}
+      },
+      {
+        "id": "overview_generator",
+        "type": "IBMWatsonxLLM",
+        "data": {
+          "type": "IBMWatsonxLLM",
+          "node": {
+            "template": {
+              "model_id": {"type": "str", "value": "ibm/granite-13b-instruct-v2"},
+              "prompt_template": {"type": "str", "value": "Write a 2-sentence overview of this document: {text}"},
+              "max_new_tokens": {"type": "int", "value": 150}
+            },
+            "display_name": "IBM Granite — Overview",
+            "description": "Generate document overview using IBM Granite model"
+          }
+        },
+        "position": {"x": 850, "y": 400}
+      }
+    ],
+    "edges": [
+      {"source": "file_input", "target": "text_extractor"},
+      {"source": "text_extractor", "target": "text_splitter"},
+      {"source": "text_extractor", "target": "overview_generator"},
+      {"source": "text_splitter", "target": "ibm_embeddings"},
+      {"source": "ibm_embeddings", "target": "chromadb_store"}
+    ]
+  }
+}

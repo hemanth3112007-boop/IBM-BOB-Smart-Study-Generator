@@ -1,0 +1,99 @@
+{
+  "name": "STUDYMATE-Flow3-AI-Tutor-RAG",
+  "description": "FLOW 3: Student Question → ChromaDB Retriever → Context → IBM Granite → Answer with Citations",
+  "data": {
+    "nodes": [
+      {
+        "id": "question_input",
+        "type": "TextInputComponent",
+        "data": {
+          "node": {
+            "template": {"input_value": {"type": "str", "display_name": "Student Question"}},
+            "display_name": "Student Question"
+          }
+        },
+        "position": {"x": 100, "y": 200}
+      },
+      {
+        "id": "ibm_embeddings",
+        "type": "WatsonxEmbeddingsComponent",
+        "data": {
+          "node": {
+            "template": {
+              "model_id": {"type": "str", "value": "ibm/slate-125m-english-rtrvr"},
+              "apikey": {"type": "str", "password": true},
+              "project_id": {"type": "str"}
+            },
+            "display_name": "IBM Query Embeddings"
+          }
+        },
+        "position": {"x": 300, "y": 350}
+      },
+      {
+        "id": "retriever",
+        "type": "ChromaRetrieverComponent",
+        "data": {
+          "node": {
+            "template": {
+              "collection_name": {"type": "str", "value": "study_documents"},
+              "persist_directory": {"type": "str", "value": "./chroma_db"},
+              "search_kwargs": {"type": "dict", "value": {"k": 5}}
+            },
+            "display_name": "Semantic Retriever",
+            "description": "Retrieve top-5 most relevant document chunks"
+          }
+        },
+        "position": {"x": 500, "y": 200}
+      },
+      {
+        "id": "prompt_template",
+        "type": "PromptTemplate",
+        "data": {
+          "node": {
+            "template": {
+              "template": {"type": "str", "value": "You are a helpful educational AI tutor. Answer the student's question based on the context from their study materials.\n\nContext:\n{context}\n\nStudent Question: {question}\n\nProvide a clear, educational answer with examples where helpful. Cite the source document when referencing specific facts."}
+            },
+            "display_name": "RAG Prompt"
+          }
+        },
+        "position": {"x": 700, "y": 200}
+      },
+      {
+        "id": "ibm_granite_llm",
+        "type": "IBMWatsonxLLM",
+        "data": {
+          "node": {
+            "template": {
+              "model_id": {"type": "str", "value": "ibm/granite-13b-instruct-v2"},
+              "apikey": {"type": "str", "password": true},
+              "project_id": {"type": "str"},
+              "max_new_tokens": {"type": "int", "value": 1024},
+              "temperature": {"type": "float", "value": 0.7}
+            },
+            "display_name": "IBM Granite 13B Tutor"
+          }
+        },
+        "position": {"x": 900, "y": 200}
+      },
+      {
+        "id": "answer_output",
+        "type": "TextOutputComponent",
+        "data": {
+          "node": {
+            "template": {"input_value": {"type": "str"}},
+            "display_name": "Tutor Answer"
+          }
+        },
+        "position": {"x": 1100, "y": 200}
+      }
+    ],
+    "edges": [
+      {"source": "question_input", "target": "ibm_embeddings"},
+      {"source": "question_input", "target": "prompt_template", "sourceHandle": "text", "targetHandle": "question"},
+      {"source": "ibm_embeddings", "target": "retriever"},
+      {"source": "retriever", "target": "prompt_template", "sourceHandle": "documents", "targetHandle": "context"},
+      {"source": "prompt_template", "target": "ibm_granite_llm"},
+      {"source": "ibm_granite_llm", "target": "answer_output"}
+    ]
+  }
+}
